@@ -119,10 +119,68 @@ export function listSessionFiles(root) {
   return out
 }
 
+let concatenatedZstdSupport
+
+function supportsConcatenatedZstd() {
+  if (concatenatedZstdSupport !== undefined) return concatenatedZstdSupport
+  try {
+    const first = zlib.zstdCompressSync(Buffer.from('a'))
+    const second = zlib.zstdCompressSync(Buffer.from('b'))
+    concatenatedZstdSupport = zlib.zstdDecompressSync(Buffer.concat([first, second])).toString('utf8') === 'ab'
+  } catch {
+    concatenatedZstdSupport = false
+  }
+  return concatenatedZstdSupport
+}
+
+function magicOffsets(buffer) {
+  const offsets = []
+  let offset = 0
+  for (;;) {
+    const at = buffer.indexOf(ZSTD_MAGIC, offset)
+    if (at < 0) return offsets
+    offsets.push(at)
+    offset = at + ZSTD_MAGIC.length
+  }
+}
+
+function decodeRangeBestEffort(buffer, offsets, from, to, texts) {
+  const start = offsets[from]
+  const end = to < offsets.length ? offsets[to] : buffer.length
+  try {
+    texts.push(zlib.zstdDecompressSync(buffer.subarray(start, end)).toString('utf8'))
+    return
+  } catch {
+    if (to - from <= 1) return
+  }
+  const middle = (from + to) >> 1
+  decodeRangeBestEffort(buffer, offsets, from, middle, texts)
+  decodeRangeBestEffort(buffer, offsets, middle, to, texts)
+}
+
 export function decompressAll(buffer) {
   if (typeof zlib.zstdDecompressSync !== 'function') {
     throw new Error('this Node.js build has no zstd support (need ^22.19 or >=24)')
   }
+  if (supportsConcatenatedZstd()) {
+    // Newer Node releases decode every concatenated frame in one call. The
+    // older frame-by-frame loop would then repeatedly decode the whole tail
+    // for every magic offset, which becomes O(frames²) and can exhaust memory
+    // on a long DSH session (thousands of frames).
+    try {
+      return [zlib.zstdDecompressSync(buffer).toString('utf8')]
+    } catch (error) {
+      // A live session may end with a partially written frame. Split on frame
+      // boundaries and keep the ranges that still decode.
+      const offsets = magicOffsets(buffer)
+      if (offsets.length === 0) throw error
+      const texts = []
+      decodeRangeBestEffort(buffer, offsets, 0, offsets.length, texts)
+      return texts
+    }
+  }
+  // Older Node releases stop after the first frame in a concatenated buffer,
+  // so decode each frame starting at its magic bytes.
   const texts = []
   let offset = 0
   for (;;) {

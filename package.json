@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-feed",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Personalized plugin recommendations for DeepSeek Harness, learned lazily from local session history.",
   "license": "MIT",
@@ -33,6 +33,7 @@
     "cordis.patch.yml",
     "README.md",
     "RELEASE-NOTES-v0.1.0.md",
+    "RELEASE-NOTES-v0.1.1.md",
     "LICENSE"
   ],
   "keywords": [
@@ -60,10 +61,10 @@
   },
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.0-rc.2 <0.3.0"
+    "dsh": ">=0.2.0-rc.2 <0.4.0-0"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.0.4"
+    "@deepseek-ai/cordis": "^4.0.4"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": {

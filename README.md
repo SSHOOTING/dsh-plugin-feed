@@ -9,7 +9,7 @@
 
 [![npm](https://img.shields.io/npm/v/dsh-plugin-feed?color=4c79b8)](https://www.npmjs.com/package/dsh-plugin-feed)
 [![license](https://img.shields.io/badge/license-MIT-2c7a7b)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-0.2.0--rc.2-6d5ca8)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.4-6d5ca8)](https://github.com/deepseek-ai/deepseek-harness)
 [![no LLM](https://img.shields.io/badge/ranking-no%20LLM-c26b18)](#推荐是怎么来的)
 
 </div>
@@ -52,6 +52,12 @@
 排序时会综合类别匹配、关键词重合、失败类型、新鲜度和质量信息，再对同类插件和同作者插件做降权，避免第一屏被一个方向占满。
 
 “吻合度”只表示它和你的历史有多接近，不是插件质量、安全或兼容性的评分。
+
+## 兼容性修复（DSH 0.3.0-rc.4）
+
+DSH 0.3.0-rc.4 使用的 Node.js 24.22.3 中，`zlib.zstdDecompressSync()` 会一次解压缓冲区里的全部串联 zstd 帧。旧实现仍然按每个帧的魔数逐个调用解压，每次都解压到文件末尾，长会话会因此变成平方级工作量，表现为内存和 CPU 飙升、宿主退出。
+
+0.1.1 会检测当前 Node.js 是否支持一次解压串联帧：支持时整份会话只解压一次；遇到正在写入的截断尾帧或损坏帧时，按帧边界拆分并保留仍可解压的完整帧。旧版 Node.js 继续使用逐帧路径。DSH 版本范围同时放宽到 `>=0.2.0-rc.2 <0.4.0-0`。
 
 ## 为什么每个人看到的会不一样
 
@@ -96,10 +102,10 @@ dsh plugin --profile web add link:E:/programs/dsh-plugin-feed
 
 | 项目 | 结果 |
 |---|---|
-| `npm test` | 10 / 10 通过 |
-| 语法检查 | 19 个 JS / MJS 文件通过 |
-| 真实 DSH | `0.2.0-rc.2` 设置页加载成功 |
-| 真实历史 | 200+ 会话、万级工具调用可完成扫描 |
+| `npm test` | 15 / 15 通过（Node 24.9 与 Electron 自带 Node 24.22.3） |
+| 语法检查 | 20 个 JS / MJS 文件通过 |
+| 真实 DSH | `0.3.0-rc.4` 隔离 Web profile 加载成功 |
+| 真实历史 | 55 个会话、31,593 个 zstd 帧在 Node 24.22.3 下约 4.9 秒完成扫描 |
 | 插件目录 | 5,959 个插件，支持线上刷新 |
 | 兼容过滤 | 已安装、明确不兼容、已下架、已不感兴趣自动排除 |
 | 交互 | 时间筛选、收藏、取消收藏均已实际验证 |
